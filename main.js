@@ -1,5 +1,5 @@
 /*
- * Editor Enhancer 1.3.1 - by paipa, MIT License
+ * Editor Enhancer 1.3.2 - by paipa, MIT License
  * https://github.com/Paipa03/obsidian-editor-enhancer
  *
  * Maintainer notes:
@@ -2793,6 +2793,14 @@ var NotionStyleBlocksPlugin = class extends import_obsidian.Plugin {
       .nsb-toggle-triangle.is-empty.is-active::before{opacity:.24!important;}
       .cm-line.nsb-toggle-drop-target{background:rgba(124,58,237,.10)!important;border-radius:3px;}
       .nsb-caret-anchor{display:inline-block;width:0;padding:0;margin:0;}
+      /* Obsidian pins the table widget to margin-left:-16px !important (16px
+         padding room for its row handles), which overrode the inline offset,
+         so tables inside a toggle stayed at the page edge. */
+      .markdown-source-view.mod-cm6 .cm-content > .cm-table-widget.nsb-hierarchy-visual{
+        margin-left:calc(var(--nsb-hierarchy-offset,0px) - 16px)!important;
+        width:calc(100% - var(--nsb-hierarchy-offset,0px) + 16px)!important;
+        max-width:calc(100% - var(--nsb-hierarchy-offset,0px) + 16px)!important;
+      }
       .nsb-hierarchy-visual{
         min-width:0!important;
         pointer-events:auto!important;
@@ -3081,7 +3089,12 @@ var NotionStyleBlocksPlugin = class extends import_obsidian.Plugin {
       if (markerLines.has(i) || titleLines.has(i) || isLineHiddenByCollapsedToggle(toggles, i)) continue;
       if (isVacuumLine(doc, i)) {
         if (isHardVacuumLine(doc, i)) {
-          addReplaceLineDecoration(decos, doc, i);
+          // Hide the blank row by folding it into the end of the row above.
+          // A block replace over [row start, next row start) also swallowed
+          // the NEXT row's line decorations (body indent, frame classes), so
+          // the paragraph after a quote or rule lost its toggle-body layout.
+          if (i > 0) decos.push(import_view.Decoration.replace({}).range(doc.line(i).to, doc.line(i + 1).to));
+          else addReplaceLineDecoration(decos, doc, i);
           continue;
         }
         const line = doc.line(i + 1);
